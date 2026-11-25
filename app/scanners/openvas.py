@@ -17,6 +17,8 @@ Security notes:
 
 from __future__ import annotations
 
+import os
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -63,10 +65,30 @@ def _credentials(ctx: ScanContext | None = None) -> tuple[str, str, str]:
 
 def _gmp(cli: str, socket_path: str, username: str, password: str,
          xml: str, ctx: ScanContext | None = None) -> str | None:
-    command = [
-        cli,
-        "--gmp-username", username,
-        "--gmp-password", password,
+    config_path = ""
+    command = [cli]
+    if password or username:
+        if "\n" in password or "\r" in password or "\n" in username or "\r" in username:
+            if ctx:
+                ctx.log("gvm-cli credentials contain a newline; refusing to run", "warning")
+            return None
+        fd, config_path = tempfile.mkstemp(prefix="vulnscanner-gvm-", suffix=".conf")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write("[gmp]\n")
+                handle.write(f"username = {username}\n")
+                handle.write(f"password = {password}\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(config_path, 0o600)
+        except BaseException:
+            try:
+                os.unlink(config_path)
+            except OSError:
+                pass
+            raise
+        command += ["-c", config_path]
+    command += [
         "socket",
         "--socketpath", socket_path,
         "--xml", xml,
@@ -77,8 +99,16 @@ def _gmp(cli: str, socket_path: str, username: str, password: str,
         proc = run_tool(command, timeout=600)
     except Exception as exc:
         if ctx:
-            ctx.log(f"gvm-cli failed: {exc}", "warning")
+            from .tools import tool_error_message
+
+            ctx.log(f"gvm-cli failed: {tool_error_message(exc)}", "warning")
         return None
+    finally:
+        if config_path:
+            try:
+                os.unlink(config_path)
+            except OSError:
+                pass
     if proc.returncode != 0:
         if ctx:
             ctx.log(f"gvm-cli exited with code {proc.returncode}: {truncate(proc.stderr, 300)}", "warning")

@@ -80,14 +80,9 @@ def login(payload: LoginRequest, request: Request) -> JSONResponse:
             f"login:user:{username.lower()}", LOGIN_USER_LIMIT, LOGIN_WINDOW
         )
     if retry:
-        record_request(
-            request,
-            "auth.login.rate_limited",
-            category="auth",
-            actor=username or "anonymous",
-            outcome="failure",
-            detail=f"Retry after {retry}s",
-        )
+        # Do not write an audit row for every rate-limited request: that turns
+        # the endpoint into an unauthenticated disk-fill primitive. The login
+        # failures that led to the limit are already audited.
         return _too_many(retry)
 
     if not username or not payload.password or not verify_admin(username, payload.password):

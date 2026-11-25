@@ -36,8 +36,12 @@ BASIC_AUTH_USER_LIMIT = 5
 BASIC_AUTH_WINDOW = 300
 
 
-def _audit_basic_failure(request, actor: str, action: str, detail: str) -> None:
+def _audit_basic_failure(
+    request, actor: str, action: str, detail: str, *, enabled: bool = True
+) -> None:
     """Best-effort audit of a failed stateless Basic-auth attempt."""
+    if not enabled:
+        return
     try:
         from .audit import record_request
 
@@ -218,8 +222,12 @@ class AuthContext:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-def authenticate_request(request) -> AuthContext:
-    """Resolve a session cookie or HTTP Basic credentials."""
+def authenticate_request(request, *, audit_failures: bool = True) -> AuthContext:
+    """Resolve a session cookie or HTTP Basic credentials.
+
+    Public routes pass ``audit_failures=False`` so invalid Basic headers cannot
+    create arbitrary audit rows before any protected action is attempted.
+    """
     if not admin_auth_enabled():
         return AuthContext(
             authenticated=True,
@@ -256,6 +264,7 @@ def authenticate_request(request) -> AuthContext:
                 "basic",
                 "auth.basic.failed",
                 "Malformed Basic authorization header",
+                enabled=audit_failures,
             )
             return AuthContext(detail="Malformed Basic authorization header")
 
@@ -275,6 +284,7 @@ def authenticate_request(request) -> AuthContext:
                 username or "basic",
                 "auth.basic.rate_limited",
                 f"Retry after {retry}s",
+                enabled=audit_failures,
             )
             return AuthContext(
                 detail="Too many authentication attempts. Try again later.",
@@ -286,7 +296,9 @@ def authenticate_request(request) -> AuthContext:
         ) -> AuthContext:
             basic_auth_limiter.hit(ip_key, BASIC_AUTH_IP_LIMIT, BASIC_AUTH_WINDOW)
             basic_auth_limiter.hit(user_key, BASIC_AUTH_USER_LIMIT, BASIC_AUTH_WINDOW)
-            _audit_basic_failure(request, username or "basic", action, detail)
+            _audit_basic_failure(
+                request, username or "basic", action, detail, enabled=audit_failures
+            )
             return AuthContext(detail=detail, metadata=metadata or {})
 
         if not verify_admin(username, password):

@@ -330,7 +330,7 @@ async def security_and_auth(request: Request, call_next):
                 request,
             )
     public = any(path.startswith(prefix) for prefix in _PUBLIC_PREFIXES)
-    auth = authenticate_request(request)
+    auth = authenticate_request(request, audit_failures=not public)
     request.state.auth = auth
     request.state.actor = auth.actor
 

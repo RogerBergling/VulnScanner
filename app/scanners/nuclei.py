@@ -48,48 +48,51 @@ def resolve_tags(ctx: ScanContext | None) -> str:
 
 
 def _oast_args(ctx: ScanContext) -> list[str]:
-    if not ctx.option_bool("oast", False):
+    # Interactsh server/token are written to the private -config file below.
+    # They must never appear in argv, where /proc/<pid>/cmdline exposes them.
+    if not ctx.option_bool("oast", False) or not interactsh_server():
         return ["-no-interactsh"]
-    server = interactsh_server()
-    if not server:
-        return ["-no-interactsh"]
-    args = ["-interactsh-server", server]
-    token = interactsh_token()
-    if token:
-        args += ["-interactsh-token", token]
-    return args
+    return []
 
 
-def _auth_config(ctx: ScanContext) -> tuple[str, list[str]]:
-    """Write authenticated web headers to a private temporary Nuclei config.
+def _runtime_config(ctx: ScanContext) -> tuple[str, list[str]]:
+    """Write secrets to a private temporary Nuclei config.
 
-    Passing bearer tokens/cookies through ``-H`` would expose them in the
-    process list. Nuclei's ``-config`` file keeps them out of argv and the file
-    is removed after the run.
+    Web auth headers and the OAST token stay out of argv and the file is
+    removed after the run.
     """
     web_auth = ctx.option("_web_auth") or None
-    if not web_auth:
-        return "", []
     headers: list[str] = []
-    auth_type = str(web_auth.get("auth_type") or "").lower()
-    if auth_type == "basic":
-        username = str(web_auth.get("username") or "")
-        password = str(web_auth.get("password") or "")
-        token = base64.b64encode(f"{username}:{password}".encode()).decode()
-        headers.append(f"Authorization: Basic {token}")
-    elif auth_type == "bearer":
-        headers.append(f"Authorization: Bearer {web_auth.get('token') or ''}")
-    elif auth_type == "cookie":
-        headers.append(f"Cookie: {web_auth.get('cookie') or ''}")
-    for key, value in (web_auth.get("headers") or {}).items():
-        if str(key).strip():
-            headers.append(f"{key}: {value}")
+    if web_auth:
+        auth_type = str(web_auth.get("auth_type") or "").lower()
+        if auth_type == "basic":
+            username = str(web_auth.get("username") or "")
+            password = str(web_auth.get("password") or "")
+            token = base64.b64encode(f"{username}:{password}".encode()).decode()
+            headers.append(f"Authorization: Basic {token}")
+        elif auth_type == "bearer":
+            headers.append(f"Authorization: Bearer {web_auth.get('token') or ''}")
+        elif auth_type == "cookie":
+            headers.append(f"Cookie: {web_auth.get('cookie') or ''}")
+        for key, value in (web_auth.get("headers") or {}).items():
+            if str(key).strip():
+                headers.append(f"{key}: {value}")
     headers = [header for header in headers if "\r" not in header and "\n" not in header]
-    if not headers:
+    oast_server = interactsh_server() if ctx.option_bool("oast", False) else ""
+    oast_token = interactsh_token() if oast_server else ""
+    if not headers and not oast_server:
         return "", []
-    content = "header:\n" + "\n".join(
-        "  - " + json.dumps(header) for header in headers
-    ) + "\n"
+    parts: list[str] = []
+    if headers:
+        parts.append(
+            "header:\n"
+            + "\n".join("  - " + json.dumps(header) for header in headers)
+        )
+    if oast_server:
+        parts.append("interactsh-server: " + json.dumps(oast_server))
+    if oast_token:
+        parts.append("interactsh-token: " + json.dumps(oast_token))
+    content = "\n".join(parts) + "\n"
     fd, path = tempfile.mkstemp(prefix="vulnscanner-nuclei-", suffix=".yaml")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -206,12 +209,14 @@ def run_nuclei(result: ScanResult, url: str, ctx: ScanContext) -> None:
         command += ["-tags", tags]
     config_path, config_args = ("", [])
     try:
-        config_path, config_args = _auth_config(ctx)
+        config_path, config_args = _runtime_config(ctx)
         if config_args:
             command += config_args
         proc = run_tool(command, timeout=900)
     except Exception as exc:
-        ctx.log(f"Nuclei failed to run: {exc}", "warning")
+        from .tools import tool_error_message
+
+        ctx.log(f"Nuclei failed to run: {tool_error_message(exc)}", "warning")
         return
     finally:
         if config_path:
@@ -279,12 +284,14 @@ def run_nuclei_network(
         if re.match(TAG_RE, raw_tags):
             extra_tags = ["-tags", raw_tags]
     temp_path = ""
+    config_path = ""
     try:
         with tempfile.NamedTemporaryFile(
             "w", suffix="-nuclei-targets.txt", delete=False, encoding="utf-8"
         ) as handle:
             handle.write("\n".join(unique))
             temp_path = handle.name
+        config_path, config_args = _runtime_config(ctx)
         command = [
             path,
             "-l",
@@ -294,6 +301,7 @@ def run_nuclei_network(
             "-jsonl",
             "-silent",
             *_oast_args(ctx),
+            *config_args,
             "-disable-update-check",
             "-severity",
             SEVERITIES,
@@ -319,6 +327,13 @@ def run_nuclei_network(
                 import os
 
                 os.unlink(temp_path)
+            except OSError:
+                pass
+        if config_path:
+            try:
+                import os
+
+                os.unlink(config_path)
             except OSError:
                 pass
 

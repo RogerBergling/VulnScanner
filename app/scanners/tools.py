@@ -141,6 +141,47 @@ def tool_status() -> dict[str, dict[str, Any]]:
     return results
 
 
+_SENSITIVE_TOOL_FLAGS = {
+    "--gmp-password",
+    "-interactsh-token",
+    "-itoken",
+    "--header",
+    "-H",
+    "--password",
+    "--token",
+}
+
+
+def redact_tool_args(args: object) -> str:
+    """Render a tool command line with credential values removed."""
+    if not isinstance(args, (list, tuple)):
+        return str(args)
+    output: list[str] = []
+    redact_next = False
+    for value in args:
+        text = str(value)
+        if redact_next:
+            output.append("<redacted>")
+            redact_next = False
+            continue
+        if text in _SENSITIVE_TOOL_FLAGS:
+            output.append(text)
+            redact_next = True
+            continue
+        if text.startswith(("--gmp-password=", "--password=", "--token=")):
+            output.append(text.split("=", 1)[0] + "=<redacted>")
+            continue
+        output.append(text)
+    return " ".join(output)
+
+
+def tool_error_message(exc: BaseException) -> str:
+    """A log-safe error string for a failed external tool."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"tool timed out after {exc.timeout}s: {redact_tool_args(exc.cmd)}"
+    return str(exc)
+
+
 def run_tool(
     args: list[str],
     timeout: int = 300,

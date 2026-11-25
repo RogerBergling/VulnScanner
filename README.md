@@ -1,5 +1,7 @@
 # VulnScanner
 
+**Project facts (2026-11-25):** version **1.3.0** · Python 3.11+ FastAPI + SQLite + browser UI · 451 tests, 1 skipped · MIT licensed.
+
 VulnScanner is a local-first vulnerability scanner and management platform. It
 stores customers, asset groups, assets, scans, findings and endpoint agents in a
 single SQLite database and provides a web interface for running and reviewing
@@ -532,7 +534,10 @@ confirmed.
 - Request bodies are bounded by `VS_MAX_REQUEST_BYTES` before JSON/multipart
   parsing.
 - **Audit trail** records authentication, configuration, maintenance and every
-  mutating API request. The Audit page supports filtering and CSV export.
+  mutating API request. Rate-limit rejections and pre-auth Basic failures on
+  public routes are deliberately not written, so an unauthenticated client
+  cannot fill the database with audit rows. The Audit page supports filtering
+  and CSV export; add a retention policy if you need long-term history.
 - Agent tokens are stored as SHA-256 hashes. Enrolment tokens are one-time and
   expire.
 - Saved target credentials, authenticated web sessions and SMTP/GVM/NVD/OAST
@@ -547,8 +552,11 @@ confirmed.
 - SMTP TLS certificates are verified by default; the lab-only insecure opt-out
   is explicit in Settings.
 - External scanner tools receive a minimal environment without application
-  secrets. The data directory and SQLite database are created with private
-  permissions by the launcher and startup code.
+  secrets. GVM credentials and the Nuclei OAST token are passed through a
+  private, temporary config file rather than process argv, and timeout errors
+  are redacted before they reach scan events. The data directory and SQLite
+  database are created with private permissions by the launcher and startup
+  code.
 - Webhook and SecLists URLs are SSRF-validated. Loopback, RFC1918, link-local,
   multicast and reserved destinations are rejected unless the administrator
   explicitly enables private-network outbound URLs.
