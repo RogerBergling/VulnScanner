@@ -31,10 +31,10 @@ def validate_env_entry(key: str, value: str) -> None:
     """
     if not _ENV_KEY_RE.match(key or ""):
         raise ValueError(f"Invalid environment variable name: {key!r}")
-    if _has_control_characters(str(value)):
-        raise ValueError(
-            f"{key} contains control characters that are unsafe in .env"
-        )
+    # The launchers source this file, so reject shell metacharacters and
+    # whitespace as well as control characters. This prevents a storage path
+    # or tool path from becoming a second shell command.
+    env_safe(str(value), key)
 
 
 def is_env_entry(line: str, key: str) -> bool:

@@ -118,6 +118,14 @@ async def lifespan(_app: FastAPI):
             "VS_ALLOWED_HOSTS to the DNS name(s) clients use.",
             HOST,
         )
+    loopback = HOST in {"127.0.0.1", "::1", "localhost"}
+    if not loopback and not admin_auth_enabled():
+        raise RuntimeError(
+            "Refusing to start: dashboard authentication is disabled while "
+            f"listening on {HOST}. Bind loopback, set VS_ADMIN_PASSWORD, or "
+            "complete the first-run setup over loopback before exposing a "
+            "network listener."
+        )
     if admin_auth_enabled():
         logger.info(
             "Dashboard authentication is enabled (user: %s, MFA: %s)",
@@ -125,7 +133,7 @@ async def lifespan(_app: FastAPI):
             "enabled" if mfa_enabled() else "disabled",
         )
     else:
-        if HOST in {"127.0.0.1", "::1", "localhost"}:
+        if loopback:
             logger.warning(
                 "Dashboard authentication is disabled. The listener is bound to %s; "
                 "set VS_ADMIN_PASSWORD before exposing the server to a network.",

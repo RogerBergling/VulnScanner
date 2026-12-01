@@ -30,7 +30,7 @@ from ..config import (
     reports_dir,
 )
 from ..database import get_db
-from ..envfile import upsert_env_entries
+from ..envfile import env_safe, upsert_env_entries
 from ..schemas import StorageRelocateRequest, StorageValidateRequest
 
 router = APIRouter(prefix="/api/server/storage", tags=["storage"])
@@ -61,6 +61,9 @@ def _resolve_paths(
     _reject_control_characters(data_dir_value, "Data directory")
     if database_value:
         _reject_control_characters(database_value, "Database path")
+    env_safe(data_dir_value, "Data directory")
+    if database_value:
+        env_safe(database_value, "Database path")
     data = Path(data_dir_value).expanduser()
     if not data.is_absolute():
         raise ValueError("Data directory must be an absolute path")

@@ -513,10 +513,16 @@ confirmed.
 
 ## Security
 
-- The default bind address is `127.0.0.1`.
+- The default bind address is `127.0.0.1`. The server refuses to start on a
+  non-loopback address while dashboard authentication is disabled; set
+  `VS_ADMIN_PASSWORD` or complete setup over loopback first.
 - Set a dashboard password in **Settings → Security** (stored as a salted
   PBKDF2 hash in SQLite) or with `VS_ADMIN_PASSWORD` before exposing the
   service beyond localhost.
+- External-tool paths are validated: shells and interpreters are rejected, and
+  `gvm-cli`/`omp` must use the expected executable name.
+- Values written to the sourced `.env` file reject shell metacharacters and
+  whitespace, including storage paths.
 - Browsers use a session cookie with `HttpOnly`, `SameSite=Strict` and a secure
   flag on HTTPS. Session tokens are stored as SHA-256 hashes; the absolute
   lifetime and idle timeout are configurable.

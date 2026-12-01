@@ -85,6 +85,29 @@ VERSION_ARGS = {
 }
 
 
+_INTERPRETER_NAMES = {
+    "sh", "bash", "dash", "zsh", "ksh", "csh", "tcsh", "fish",
+    "python", "python2", "python3", "perl", "ruby", "node", "nodejs",
+    "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe",
+}
+
+
+def _validate_tool_path(
+    name: str, candidate: str | None, *, require_file: bool = True
+) -> str | None:
+    if not candidate:
+        return None
+    path = Path(candidate).expanduser()
+    if require_file and not path.is_file():
+        return None
+    executable = path.name.lower()
+    if executable in _INTERPRETER_NAMES:
+        return None
+    if name == "gvm-cli" and executable not in {"gvm-cli", "gvm-cli.exe", "omp", "omp.exe"}:
+        return None
+    return str(path)
+
+
 def tool_path(name: str) -> str | None:
     try:
         from ..tools_manager import configured_tool_path, managed_tool_path, tool_mode
@@ -93,24 +116,23 @@ def tool_path(name: str) -> str | None:
         if mode == "disabled":
             return None
         if mode == "managed":
-            return managed_tool_path(name)
+            return _validate_tool_path(name, managed_tool_path(name))
         if mode == "path":
             configured = configured_tool_path(name) or (TOOL_PATHS.get(name) or "").strip()
-            path = Path(configured).expanduser() if configured else None
-            return str(path) if path and path.is_file() else None
+            return _validate_tool_path(name, configured)
     except Exception:
         # Tool management is optional; fall back to the historical PATH
         # resolution if its state cannot be read.
         pass
     configured = (TOOL_PATHS.get(name) or "").strip()
     if configured:
-        path = Path(configured).expanduser()
-        if path.is_file():
-            return str(path)
+        validated = _validate_tool_path(name, configured)
+        if validated:
+            return validated
     for command in TOOL_COMMANDS.get(name, (name,)):
         found = shutil.which(command)
         if found:
-            return found
+            return _validate_tool_path(name, found, require_file=False)
     return None
 
 
