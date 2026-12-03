@@ -1,3 +1,5 @@
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
+
 # VulnScanner
 
 **Project facts (2026-11-25):** version **1.3.0** · Python 3.11+ FastAPI + SQLite + browser UI · 451 tests, 1 skipped · MIT licensed.
