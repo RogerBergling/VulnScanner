@@ -1,6 +1,6 @@
-> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
-
 # VulnScanner
+
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
 
 **Project facts (2026-11-25):** version **1.3.0** · Python 3.11+ FastAPI + SQLite + browser UI · 451 tests, 1 skipped · MIT licensed.
 
@@ -11,6 +11,10 @@ scans.
 
 > **Authorised use only.** Only scan systems you own or have explicit written
 > permission to test. See [AUTHORIZED_USE.md](docs/AUTHORIZED_USE.md).
+
+<img src="docs/vulnscanner.svg" alt="VulnScanner icon" width="96" height="96">
+
+[![blog.bergling.net](https://img.shields.io/badge/blog-blog.bergling.net-21759b?logo=wordpress&logoColor=white)](https://blog.bergling.net)
 
 ## The easy way to get up and running
 

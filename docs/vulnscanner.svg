@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">VulnScanner</title>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="88" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3b0a0a"/><stop offset="1" stop-color="#dc2626"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="24" cy="18" r="76" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="96" height="96" rx="24" fill="url(#bg)"/>
+  <rect width="96" height="96" rx="24" fill="url(#glow)"/>
+  <path d="M-8 86 84-6" stroke="#fecaca" stroke-opacity=".12" stroke-width="20"/>
+  <path d="M4 100 96 8" stroke="#fff" stroke-opacity=".05" stroke-width="8"/>
+  <circle cx="48" cy="48" r="33" fill="#fff" fill-opacity=".055"/>
+  <circle cx="48" cy="48" r="39" fill="none" stroke="#fecaca" stroke-opacity=".22" stroke-width="1.2"/>
+  <g transform="translate(12.8 13.6) scale(3)" fill="none" stroke="#020617" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" color="#020617" opacity=".24"><path d="M12 2.6 20 6v5.4c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-3.4Z"/>
+      <path d="M8.2 12h2l1.3-2.7 1.6 5.4 1.3-2.7h2.4"/></g>
+  <g transform="translate(12 12) scale(3)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" color="#fff"><path d="M12 2.6 20 6v5.4c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-3.4Z"/>
+      <path d="M8.2 12h2l1.3-2.7 1.6 5.4 1.3-2.7h2.4"/></g>
+  <rect x="1" y="1" width="94" height="94" rx="23" fill="none" stroke="#fff" stroke-opacity=".14"/>
+</svg>
